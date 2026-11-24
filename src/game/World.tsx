@@ -4,15 +4,18 @@ import * as THREE from "three"
 import { analyse } from "../model"
 import { Starfield } from "../sim/common"
 import { Lander, Rover } from "../sim/Vehicles"
-import { WORLD, stepLander, stepRover, type Game, type Terrain } from "./sim"
-import { glowTexture, groundMaterial, rocks } from "./textures"
+import { CHUNK, WORLD, stepLander, stepRover, type Game, type Terrain } from "./sim"
+import { glowTexture, groundMaterial, rockInstances } from "./textures"
 import { loop, sfx } from "../sound"
 
 export type Keys = React.RefObject<Set<string>>
 export type CamCtl = { drag: number; zoom: number }
 
 const SUN = new THREE.Vector3(-0.78, 0.2, -0.6).normalize() // low south-pole sun
-const RES = 300
+const CH_RES = 56 // grid cells per chunk side (~2.9 m)
+const VIEW = 4 // chunks streamed around the player
+
+type ChunkRec = { mesh: THREE.Mesh; rocks: THREE.InstancedMesh | null; slope: Float32Array; albedo: Float32Array; cx: number; cz: number }
 
 function down(k: Set<string>, ...codes: string[]) {
   return codes.some((c) => k.has(c))
@@ -43,58 +46,137 @@ export function World({
   const glow = useMemo(() => glowTexture(), [])
   const sunGlow = useMemo(() => glowTexture("rgba(255,244,220,1)", "rgba(255,200,140,0)"), [])
 
-  // ---------- ground ----------
-  const { geo, heights } = useMemo(() => {
-    const g = new THREE.PlaneGeometry(WORLD, WORLD, RES, RES)
-    g.rotateX(-Math.PI / 2)
-    const pos = g.attributes.position as THREE.BufferAttribute
-    const hs = new Float32Array(pos.count)
-    for (let i = 0; i < pos.count; i++) {
-      const y = T.h(pos.getX(i), pos.getZ(i))
-      pos.setY(i, y)
-      hs[i] = y
-    }
-    const uv = g.attributes.uv as THREE.BufferAttribute
-    void uv
-    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3))
-    g.computeVertexNormals()
-    return { geo: g, heights: hs }
-  }, [T])
-
+  // ---------- ground: streamed chunks ----------
+  const ground = useRef<THREE.Group>(null)
+  const chunks = useRef(new Map<string, ChunkRec>())
   const roverMode = phase === "rover" || phase === "done"
-  useEffect(() => {
-    // vertex tint: gentle albedo variation, or the slope scanner overlay
-    const col = geo.attributes.color as THREE.BufferAttribute
-    const N = RES + 1
-    const cell = WORLD / RES
-    const lim = Math.tan((roverMode ? T.x.roverDeg : T.x.slopeDeg) * (Math.PI / 180))
+  const tint = useRef({ scan, roverMode })
+  tint.current = { scan, roverMode }
+
+  // fresh crater rims and rays are brighter; old crater floors a touch darker
+  const albedo = (X: number, Z: number) => {
+    let a =
+      0.84 +
+      0.08 * Math.sin(X * 0.021 + Math.cos(Z * 0.017) * 2) * Math.cos(Z * 0.019) +
+      0.05 * Math.sin(X * 0.063 + Z * 0.041) * Math.sin(Z * 0.057 - X * 0.02)
+    for (const c of T.cratersNear(X, Z)) {
+      const q = Math.hypot(X - c.x, Z - c.z) / c.r
+      if (c.fresh) {
+        if (q > 0.85 && q < 2.6) a += 0.22 * Math.exp(-(q - 0.95) * 1.8) * (0.75 + 0.25 * Math.sin(Math.atan2(Z - c.z, X - c.x) * 9))
+      } else if (q < 1) a -= 0.05 * (1 - q)
+    }
+    return a
+  }
+  const paint = (rec: ChunkRec) => {
+    const col = rec.mesh.geometry.attributes.color as THREE.BufferAttribute
+    const { scan: sc, roverMode: rm } = tint.current
+    const lim = Math.tan((rm ? T.x.roverDeg : T.x.slopeDeg) * (Math.PI / 180))
+    for (let i = 0; i < rec.slope.length; i++) {
+      const a = rec.albedo[i]
+      if (!sc) col.setXYZ(i, a, a * 0.99, a * 0.97)
+      else if (rec.slope[i] > lim) col.setXYZ(i, 1.25, 0.42, 0.45)
+      else col.setXYZ(i, 0.6, 1.15, 0.85)
+    }
+    col.needsUpdate = true
+  }
+  const build = (cx: number, cz: number): ChunkRec => {
+    const N = CH_RES + 1
+    const step = CHUNK / CH_RES
+    const x0 = cx * CHUNK
+    const z0 = cz * CHUNK
+    // heights with a one-sample border so normals and slopes match across chunk seams
+    const G = new Float32Array((N + 2) * (N + 2))
+    for (let j = -1; j <= N; j++) for (let i = -1; i <= N; i++) G[(j + 1) * (N + 2) + (i + 1)] = T.h(x0 + i * step, z0 + j * step)
+    const at = (i: number, j: number) => G[(j + 1) * (N + 2) + (i + 1)]
+    const pos = new Float32Array(N * N * 3)
+    const nor = new Float32Array(N * N * 3)
+    const uv = new Float32Array(N * N * 2)
+    const slope = new Float32Array(N * N)
+    const alb = new Float32Array(N * N)
+    const rimBand = T.n === 1
     for (let j = 0; j < N; j++) {
       for (let i = 0; i < N; i++) {
         const k = j * N + i
-        const X = -WORLD / 2 + i * cell
-        const Z = -WORLD / 2 + j * cell
-        // large-scale albedo patches break up the texture tiling
-        const a =
-          0.84 +
-          0.09 * Math.sin(X * 0.021 + Math.cos(Z * 0.017) * 2) * Math.cos(Z * 0.019) +
-          0.06 * Math.sin(X * 0.063 + Z * 0.041) * Math.sin(Z * 0.057 - X * 0.02)
-        let r = a, g = a, b = a
-        if (scan) {
-          const hx = (heights[j * N + Math.min(N - 1, i + 1)] - heights[j * N + Math.max(0, i - 1)]) / (2 * cell)
-          const hz = (heights[Math.min(N - 1, j + 1) * N + i] - heights[Math.max(0, j - 1) * N + i]) / (2 * cell)
-          const s = Math.hypot(hx, hz)
-          const rim = T.n === 1 && Math.abs(Math.hypot(X, Z) - T.x.R) < 3
-          if (s > lim || rim) {
-            r = 1.25; g = 0.42; b = 0.45
-          } else {
-            r = 0.6; g = 1.15; b = 0.85
-          }
-        }
-        col.setXYZ(k, r, g, b)
+        const X = x0 + i * step
+        const Z = z0 + j * step
+        const gx = (at(i + 1, j) - at(i - 1, j)) / (2 * step)
+        const gz = (at(i, j + 1) - at(i, j - 1)) / (2 * step)
+        pos.set([X, at(i, j), Z], k * 3)
+        const l = Math.hypot(gx, 1, gz)
+        nor.set([-gx / l, 1 / l, -gz / l], k * 3)
+        uv.set([X / WORLD, Z / WORLD], k * 2)
+        slope[k] = rimBand && Math.abs(Math.hypot(X, Z) - T.x.R) < 3 ? 99 : Math.hypot(gx, gz)
+        alb[k] = albedo(X, Z)
       }
     }
-    col.needsUpdate = true
-  }, [geo, heights, scan, roverMode, T])
+    const idx: number[] = []
+    for (let j = 0; j < CH_RES; j++)
+      for (let i = 0; i < CH_RES; i++) {
+        const a0 = j * N + i
+        idx.push(a0, a0 + N, a0 + 1, a0 + 1, a0 + N, a0 + N + 1)
+      }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3))
+    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3))
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2))
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(N * N * 3), 3))
+    g.setIndex(idx)
+    g.computeBoundingSphere()
+    const mesh = new THREE.Mesh(g, groundMat)
+    mesh.receiveShadow = true
+    mesh.castShadow = true
+    const list = T.rocksIn(cx, cz)
+    const rk = list.length ? rockInstances(list) : null
+    const rec: ChunkRec = { mesh, rocks: rk, slope, albedo: alb, cx, cz }
+    paint(rec)
+    return rec
+  }
+  const disposeRec = (rec: ChunkRec) => {
+    ground.current?.remove(rec.mesh)
+    rec.mesh.geometry.dispose()
+    if (rec.rocks) {
+      ground.current?.remove(rec.rocks)
+      rec.rocks.dispose()
+    }
+  }
+  // new terrain (seed or model change): drop everything
+  useEffect(() => {
+    const map = chunks.current
+    return () => {
+      map.forEach(disposeRec)
+      map.clear()
+    }
+  }, [T]) // eslint-disable-line react-hooks/exhaustive-deps
+  // scanner on/off or rover mode: repaint what is loaded
+  useEffect(() => {
+    chunks.current.forEach(paint)
+  }, [scan, roverMode]) // eslint-disable-line react-hooks/exhaustive-deps
+  const stream = (fx: number, fz: number, budget: number) => {
+    const g = ground.current
+    if (!g) return
+    const ci = Math.floor(fx / CHUNK)
+    const cj = Math.floor(fz / CHUNK)
+    const want: [number, number, number][] = []
+    for (let a = -VIEW; a <= VIEW; a++)
+      for (let b = -VIEW; b <= VIEW; b++) if (a * a + b * b <= VIEW * VIEW + 1) want.push([ci + a, cj + b, a * a + b * b])
+    want.sort((p, q) => p[2] - q[2])
+    let made = 0
+    for (const [cx, cz] of want) {
+      const key = cx + "," + cz
+      if (chunks.current.has(key)) continue
+      const rec = build(cx, cz)
+      chunks.current.set(key, rec)
+      g.add(rec.mesh)
+      if (rec.rocks) g.add(rec.rocks)
+      if (++made >= budget) break
+    }
+    chunks.current.forEach((rec, key) => {
+      if ((rec.cx - ci) ** 2 + (rec.cz - cj) ** 2 > (VIEW + 1.5) ** 2) {
+        disposeRec(rec)
+        chunks.current.delete(key)
+      }
+    })
+  }
 
   // ---------- markers ----------
   // a flat ring bent onto the terrain, so zone markings follow the crater floor
@@ -125,23 +207,7 @@ export function World({
     return out
   }, [T])
 
-  const boulders = useMemo(() => {
-    const zones = analyse(T.n, T.x).sites
-    const floor = zones.find((q) => q.key === "floor")
-    const wall = zones.find((q) => q.key === "wall")
-    return rocks(
-      T.h,
-      900,
-      430,
-      (x, z) => {
-        const rho = Math.hypot(x, z)
-        if (floor && rho < floor.rho + 6) return true
-        if (wall && rho > wall.rho - 6 && rho < wall.rho + 24) return true
-        return Math.hypot(x - T.x.rho0, z) < 8
-      },
-      11,
-    )
-  }, [T])
+
 
   // ---------- sound ----------
   const engine = useMemo(() => loop("engine"), [])
@@ -188,7 +254,7 @@ export function World({
   }, [])
 
   useEffect(() => {
-    scene.fog = new THREE.Fog("#05070d", 500, 1400)
+    scene.fog = new THREE.Fog("#03040a", 300, 610) // the streamed edge melts into the dark
     return () => {
       scene.fog = null
     }
@@ -225,7 +291,7 @@ export function World({
     } else if (g.phase === "rover") {
       const drive = (down(k, "KeyW", "ArrowUp") ? 1 : 0) - (down(k, "KeyS", "ArrowDown") ? 1 : 0)
       const steer = (down(k, "KeyD", "ArrowRight") ? 1 : 0) - (down(k, "KeyA", "ArrowLeft") ? 1 : 0)
-      stepRover(g, T, { drive, steer }, dt)
+      stepRover(g, T, { drive, steer }, dt, (k) => sfx.bump(k))
       spin.current += (g.rv.sp * dt) / 0.12
       // breadcrumb trail
       const n = trailN.current
@@ -395,6 +461,9 @@ export function World({
     tmp.camLook.lerp(focus, lerp * 1.5)
     camera.lookAt(tmp.camLook)
 
+    // stream terrain around whatever we are looking at (more chunks per frame while the world fills in)
+    stream(focus.x, focus.z, chunks.current.size < 12 ? 6 : 2)
+
     // sun shadow box follows whatever we are looking at
     const S = sun.current
     if (S) {
@@ -414,7 +483,7 @@ export function World({
       {/* Earth hangs low over the south-pole horizon */}
       <mesh position={earthPos} rotation={[0.3, 2.2, 0.2]}>
         <sphereGeometry args={[70, 48, 32]} />
-        <meshStandardMaterial map={earth} roughness={0.75} metalness={0} />
+        <meshStandardMaterial map={earth} roughness={0.75} metalness={0} fog={false} />
       </mesh>
       <sprite position={earthPos} scale={[230, 230, 1]}>
         <spriteMaterial map={glow} color="#5aa0ff" transparent opacity={0.35} depthWrite={false} blending={THREE.AdditiveBlending} fog={false} />
@@ -442,9 +511,7 @@ export function World({
         shadow-normalBias={0.6}
       />
 
-      <mesh geometry={geo} receiveShadow castShadow>
-        <primitive object={groundMat} attach="material" />
-      </mesh>
+      <group ref={ground} />
 
       {/* aim point and candidate sites */}
       <group position={[T.x.rho0, T.h(T.x.rho0, 0) + 0.2, 0]}>
@@ -487,7 +554,6 @@ export function World({
         <spotLight ref={headlight} position={[0.5, 0.6, 0]} angle={0.6} penumbra={0.7} distance={40} decay={1.5} intensity={60} color="#e6eeff" />
       </group>
       <primitive object={trailLine} />
-      <primitive object={boulders} />
 
       {T.ice.map((_, i) => (
         <group key={i} ref={(o) => { ice.current[i] = o }}>

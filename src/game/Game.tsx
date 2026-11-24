@@ -31,7 +31,10 @@ type Snap = {
 
 export function MissionGame() {
   const { n, setN, x } = useModel()
-  const T = useMemo(() => makeTerrain(n, x), [n, x])
+  // every mission gets its own random world around the report's crater
+  const [seed, setSeed] = useState(() => 1 + Math.floor(Math.random() * 99999))
+  const T = useMemo(() => makeTerrain(n, x, seed), [n, x, seed])
+  const newMap = () => setSeed(1 + Math.floor(Math.random() * 99999))
   const game = useRef<G>(newGame(x, T.ice.length))
   const keys = useRef(new Set<string>())
   const cam = useRef<CamCtl>({ drag: 0, zoom: 1 })
@@ -273,10 +276,16 @@ export function MissionGame() {
             <Ctl k="Drag">look around, scroll to zoom</Ctl>
             <Ctl k="F">full screen</Ctl>
           </div>
-          <button onClick={start} className="group mt-6 inline-flex items-center gap-3 rounded-full bg-ink px-6 py-3 font-medium text-bg transition-transform hover:scale-[1.03]">
-            Begin descent
-            <span className="font-mono text-xs opacity-60">Enter ↵</span>
-          </button>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button onClick={start} className="group inline-flex items-center gap-3 rounded-full bg-ink px-6 py-3 font-medium text-bg transition-transform hover:scale-[1.03]">
+              Begin descent
+              <span className="font-mono text-xs opacity-60">Enter ↵</span>
+            </button>
+            <button onClick={newMap} className="rounded-full border border-line px-5 py-3 text-dim transition-colors hover:text-ink">
+              New map
+            </button>
+            <span className="font-mono text-xs text-faint">map {seed}</span>
+          </div>
           {best > 0 && <div className="mt-3 font-mono text-xs text-dim">best score {best}</div>}
         </Overlay>
       )}
@@ -355,6 +364,7 @@ export function MissionGame() {
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <button onClick={start} className="rounded-full bg-ink px-5 py-2.5 font-medium text-bg hover:scale-[1.03]">Fly again</button>
+            <button onClick={newMap} className="rounded-full border border-line px-5 py-2.5 text-dim hover:text-ink">New map</button>
             <button onClick={() => { setN((n === 3 ? 1 : n + 1) as N); }} className="rounded-full border border-line px-5 py-2.5 text-dim hover:text-ink">
               Try the {CLASS[(n === 3 ? 1 : n + 1) as N]} crater
             </button>
@@ -544,25 +554,35 @@ function MiniMap({ s, n, rover, ice }: { s: Snap; n: N; rover: boolean; ice: [nu
   const a = analyse(n, x)
   const E = 250
   const S = 150
-  const p = (v: number) => ((v + E) / (2 * E)) * S
+  // the world has no edge, so the map follows the player
+  const ox = rover ? s.rv.x : s.px
+  const oz = rover ? s.rv.z : s.pz
+  const px = (v: number) => ((v - ox + E) / (2 * E)) * S
+  const pz = (v: number) => ((v - oz + E) / (2 * E)) * S
   const sc = S / (2 * E)
+  const ring = (r: number) => r * sc
   return (
     <div className="pointer-events-none absolute right-3 bottom-3 rounded-xl border border-white/10 bg-black/45 p-2 backdrop-blur-md">
-      <svg width={S} height={S} aria-label="Mini map">
-        <circle cx={p(0)} cy={p(0)} r={x.R * sc} fill="rgba(25,195,177,0.15)" stroke="rgba(255,255,255,0.25)" />
-        {a.z.unsafe && (
-          <path
-            d={`M${p(0) - a.z.unsafe[1] * sc},${p(0)}a${a.z.unsafe[1] * sc},${a.z.unsafe[1] * sc} 0 1 0 ${2 * a.z.unsafe[1] * sc},0a${a.z.unsafe[1] * sc},${a.z.unsafe[1] * sc} 0 1 0 ${-2 * a.z.unsafe[1] * sc},0M${p(0) - a.z.unsafe[0] * sc},${p(0)}a${a.z.unsafe[0] * sc},${a.z.unsafe[0] * sc} 0 1 1 ${2 * a.z.unsafe[0] * sc},0a${a.z.unsafe[0] * sc},${a.z.unsafe[0] * sc} 0 1 1 ${-2 * a.z.unsafe[0] * sc},0`}
-            fill="rgba(255,93,108,0.35)"
-            fillRule="evenodd"
-          />
-        )}
-        {a.sites.filter((q) => q.key !== "aim").map((q) => (
-          <circle key={q.key} cx={p(q.rho)} cy={p(0)} r={x.rL * sc + 1} fill="none" stroke={q.reachable ? "#7cf0c4" : "#ff5d6c"} />
-        ))}
-        <circle cx={p(x.rho0)} cy={p(0)} r="2" fill="#fff" />
-        {rover && ice.map(([ix, iz], i) => !s.rv.got[i] && <circle key={i} cx={p(ix)} cy={p(iz)} r="2" fill="#59d8ff" />)}
-        <circle cx={p(rover ? s.rv.x : s.px)} cy={p(rover ? s.rv.z : s.pz)} r="3.5" fill={rover ? "#8b7cff" : "#ff7a45"} stroke="#000" />
+      <svg width={S} height={S} aria-label="Mini map" className="rounded-lg">
+        <defs>
+          <clipPath id="mm-clip">
+            <rect width={S} height={S} rx="8" />
+          </clipPath>
+        </defs>
+        <g clipPath="url(#mm-clip)">
+          <circle cx={px(0)} cy={pz(0)} r={ring(x.R)} fill="rgba(79,209,165,0.15)" stroke="rgba(255,255,255,0.25)" />
+          {a.z.unsafe && (
+            <>
+              <circle cx={px(0)} cy={pz(0)} r={ring((a.z.unsafe[0] + a.z.unsafe[1]) / 2)} fill="none" stroke="rgba(255,79,109,0.4)" strokeWidth={ring(a.z.unsafe[1] - a.z.unsafe[0])} />
+            </>
+          )}
+          {a.sites.filter((q) => q.key !== "aim").map((q) => (
+            <circle key={q.key} cx={px(q.rho)} cy={pz(0)} r={ring(x.rL) + 1} fill="none" stroke={q.reachable ? "#7cf0c4" : "#ff4f6d"} />
+          ))}
+          <circle cx={px(x.rho0)} cy={pz(0)} r="2" fill="#fff" />
+          {rover && ice.map(([ix, iz], i) => !s.rv.got[i] && <circle key={i} cx={px(ix)} cy={pz(iz)} r="2" fill="#59d8ff" />)}
+          <circle cx={S / 2} cy={S / 2} r="3.5" fill={rover ? "#8b7cff" : "#ff6b35"} stroke="#000" />
+        </g>
       </svg>
       <div className="mt-1 text-center font-mono text-[0.5625rem] text-white/50">±{E} m, {CLASS[n]}</div>
     </div>

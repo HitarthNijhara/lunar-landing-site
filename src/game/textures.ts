@@ -261,3 +261,53 @@ export function rocks(h: (x: number, z: number) => number, count: number, radius
   mesh.receiveShadow = true
   return mesh
 }
+
+// Shared boulder geometry and material for streamed chunks.
+let rockGeo: THREE.BufferGeometry | null = null
+let rockMat: THREE.MeshStandardMaterial | null = null
+function rockParts() {
+  if (!rockGeo || !rockMat) {
+    const g = new THREE.IcosahedronGeometry(1, 2)
+    const pos = g.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) {
+      const v = new THREE.Vector3().fromBufferAttribute(pos, i)
+      const k = 1 + 0.24 * Math.sin(v.x * 4.1 + v.y * 2.3) * Math.cos(v.z * 3.7 - v.x) + 0.13 * Math.sin(v.y * 9 + v.z * 7)
+      v.multiplyScalar(k)
+      pos.setXYZ(i, v.x, v.y * 0.7, v.z)
+    }
+    g.computeVertexNormals()
+    rockGeo = g
+    rockMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0, flatShading: true })
+  }
+  return { geo: rockGeo, mat: rockMat }
+}
+
+/** One instanced mesh for a chunk's boulders. Scale tracks each rock's collision size `s`. */
+export function rockInstances(list: { x: number; z: number; y: number; s: number; rot: number }[]) {
+  const { geo, mat } = rockParts()
+  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length))
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const e = new THREE.Euler()
+  const sc = new THREE.Vector3()
+  const p = new THREE.Vector3()
+  const c = new THREE.Color()
+  list.forEach((k, i) => {
+    const w = Math.sin(k.rot * 12.9898) * 43758.5453
+    const f = w - Math.floor(w)
+    sc.set(k.s * (0.9 + f * 0.3), k.s * (0.75 + f * 0.35), k.s * (1.1 - f * 0.25))
+    e.set(k.rot, k.rot * 2.3, k.rot * 0.7)
+    q.setFromEuler(e)
+    p.set(k.x, k.y - k.s * 0.28, k.z)
+    m.compose(p, q, sc)
+    mesh.setMatrixAt(i, m)
+    // grey to faintly brown, with darker fresh blocks
+    c.setRGB(0.5 + f * 0.14, 0.49 + f * 0.12, 0.46 + f * 0.1)
+    mesh.setColorAt(i, c)
+  })
+  mesh.count = list.length
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  mesh.frustumCulled = false
+  return mesh
+}

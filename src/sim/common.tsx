@@ -36,6 +36,7 @@ export function Starfield({
         color="#cfd6ea"
         size={1.4}
         sizeAttenuation={false}
+        fog={false}
         transparent
         opacity={0.8}
       />

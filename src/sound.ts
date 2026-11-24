@@ -124,6 +124,10 @@ export const sfx = {
     ;[880, 1174.66, 1567.98].forEach((f, i) => tone(f, 0.22, 0.045, "triangle", i * 0.06))
   },
   warn: () => tone(560, 0.14, 0.03, "square"),
+  bump: (k = 0.5) => {
+    noise(0.18, 0.08 + k * 0.14, "lowpass", 260, 80)
+    tone(90, 0.16, 0.05 + k * 0.06, "sine", 0, 55)
+  },
 }
 
 /** Continuous sounds (engine roar, rover motor): set level 0..1 every frame. */
