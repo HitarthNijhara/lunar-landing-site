@@ -1,10 +1,11 @@
 {
-  "description": "Explore lunar south pole terrain, compare landing hazards, and see how site choices affect fuel and rover routes in an interactive calculus demo for students and professors.",
+  "description": "How crater-rim smoothness decides where, and whether, a lunar lander can touch down. An interactive companion to our FM116 Advanced Calculus project, with a playable landing mission.",
   "robots": {
-    "index": false
+    "index": true
   },
   "accessibility": {
     "addBypassLinks": false,
     "ignoreReducedMotion": false
-  }
+  },
+  "title": "Lunar landing site selection"
 }
