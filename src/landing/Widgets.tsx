@@ -69,7 +69,7 @@ export function RimMorph() {
           {/* steepest point on the right wall */}
           <g transform={`translate(${sx(st.rho)},${sy(height(st.rho, nn, X.R, X.d))})`}>
             <circle r="5" fill="var(--color-bg)" stroke="#fff" strokeWidth="2" />
-            <text x="10" y="-10" className="fill-ink font-mono text-[12px]">
+            <text x={sx(st.rho) > W - 130 ? -10 : 10} y="-10" textAnchor={sx(st.rho) > W - 130 ? "end" : "start"} className="fill-ink font-mono text-[12px]">
               {fmt(Math.atan(st.tan) / DEG)}° steepest
             </text>
           </g>

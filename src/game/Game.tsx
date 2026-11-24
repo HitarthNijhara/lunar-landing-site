@@ -167,7 +167,9 @@ export function MissionGame() {
     const el = box.current
     if (!el) return
     if (document.fullscreenElement) document.exitFullscreen?.()
-    else el.requestFullscreen?.().catch(() => setFull((f) => !f))
+    else if (full) setFull(false)
+    else if (el.requestFullscreen) el.requestFullscreen().catch(() => setFull(true))
+    else setFull(true)
   }
   useEffect(() => {
     const on = () => setFull(!!document.fullscreenElement)
@@ -196,7 +198,7 @@ export function MissionGame() {
       data-lenis-prevent
       className={`relative overflow-hidden bg-[#03040a] outline-none select-none ${
         full ? "fixed inset-0 z-[60] rounded-none" : "h-[calc(100svh-8.5rem)] min-h-[30rem] rounded-card border border-line lg:h-[calc(100svh-7rem)]"
-      }`}
+      } ${phase === "descent" || phase === "rover" ? "touch-none" : ""}`}
       onPointerDown={(e) => {
         drag.current = e.clientX
         box.current?.focus()
@@ -237,9 +239,9 @@ export function MissionGame() {
 
       <div className="absolute top-3 right-3 flex gap-2">
         {(phase === "descent" || phase === "rover") && (
-          <HudButton on={scan} onClick={() => setScan((v) => !v)} label="Slope scanner" k="X" />
+          <HudButton on={scan} onClick={() => setScan((v) => !v)} label="Slope scanner" short="Scan" k="X" />
         )}
-        <HudButton onClick={toggleFull} label={full ? "Exit full screen" : "Full screen"} k="F" />
+        <HudButton onClick={toggleFull} label={full ? "Exit full screen" : "Full screen"} short={full ? "Exit" : "Full"} k="F" />
       </div>
 
       {phase === "brief" && (
@@ -248,8 +250,17 @@ export function MissionGame() {
             Land it, <span className="text-dim">then drive</span>
           </h2>
           <p className="mt-3 max-w-[46ch] text-[0.875rem] leading-relaxed text-dim">
-            Easiest way down: hold <b className="font-medium text-ink">Shift</b> and the autopilot manages your sink rate while you
-            steer with WASD. You start {x.H} m above the aim point, falling at {x.w0} m/s, with {x.fuelKg} kg of fuel. The aim point sits on a{" "}
+            {touch ? (
+              <>
+                Easiest way down: hold <b className="font-medium text-ink">AUTO</b> and the autopilot manages your sink rate while you
+                steer with the arrows. <b className="font-medium text-ink">BURN</b> fires the engine at full power.
+              </>
+            ) : (
+              <>
+                Easiest way down: hold <b className="font-medium text-ink">Shift</b> and the autopilot manages your sink rate while you
+                steer with WASD.
+              </>
+            )} You start {x.H} m above the aim point, falling at {x.w0} m/s, with {x.fuelKg} kg of fuel. The aim point sits on a{" "}
             {fmt(analyse(n, x).steep.deg)}° wall. Land anywhere inside a <span className="text-teal">green zone</span>: there the whole {x.rL} m circle is
             under {x.slopeDeg}°. Then drive the rover to the ice in the shadowed floor.
           </p>
@@ -268,7 +279,7 @@ export function MissionGame() {
               ))}
             </div>
           </div>
-          <div className="mt-5 grid gap-x-6 gap-y-1.5 text-[0.8125rem] sm:grid-cols-2">
+          <div className={`mt-5 grid gap-x-6 gap-y-1.5 text-[0.8125rem] sm:grid-cols-2 ${touch ? "hidden" : ""}`}>
             <Ctl k="Space">main engine (hold)</Ctl>
             <Ctl k="Shift">auto-descent assist (hold)</Ctl>
             <Ctl k="W A S D">tilt, max {x.tiltDeg}°</Ctl>
@@ -383,7 +394,7 @@ function Overlay({ children, compact, tone }: { children: ReactNode; compact?: b
   return (
     <div className="absolute inset-0 grid place-items-center bg-[#03040a]/45 p-4 backdrop-blur-[2px]">
       <div
-        className={`hud-frame relative w-full ${compact ? "max-w-[30rem]" : "max-w-[34rem]"} rounded-2xl border bg-[#070a12]/85 p-6 shadow-[0_30px_80px_rgba(0,0,0,0.6)] backdrop-blur-md animate-[rise_500ms_var(--ease-out)] ${
+        className={`hud-frame relative max-h-full w-full overflow-y-auto ${compact ? "max-w-[30rem]" : "max-w-[34rem]"} rounded-2xl border bg-[#070a12]/85 p-6 max-sm:p-5 shadow-[0_30px_80px_rgba(0,0,0,0.6)] backdrop-blur-md animate-[rise_500ms_var(--ease-out)] ${
           tone === "red" ? "border-red/40" : "border-line"
         }`}
       >
@@ -418,7 +429,7 @@ function Stats({ rows }: { rows: [string, string, string][] }) {
   )
 }
 
-function HudButton({ onClick, label, k, on }: { onClick: () => void; label: string; k: string; on?: boolean }) {
+function HudButton({ onClick, label, short, k, on }: { onClick: () => void; label: string; short?: string; k: string; on?: boolean }) {
   return (
     <button
       onClick={onClick}
@@ -427,7 +438,10 @@ function HudButton({ onClick, label, k, on }: { onClick: () => void; label: stri
         on ? "border-accent bg-accent/15 text-accent" : "border-white/15 bg-black/40 text-ink/80 hover:text-ink"
       }`}
     >
-      {label} <span className="opacity-50">{k}</span>
+      <span className="max-sm:hidden">
+        {label} <span className="opacity-50">{k}</span>
+      </span>
+      <span className="sm:hidden">{short ?? label}</span>
     </button>
   )
 }
@@ -437,7 +451,7 @@ function Readout({ label, value, unit, tone }: { label: string; value: string; u
   return (
     <div>
       <div className="font-mono text-[0.6875rem] tracking-[0.06em] text-white/65 uppercase">{label}</div>
-      <div className={`tnum font-mono text-[1.375rem] leading-tight ${c}`}>
+      <div className={`tnum font-mono text-[1.375rem] leading-tight max-sm:text-[1.0625rem] ${c}`}>
         {value}
         <span className="ml-1 text-[0.6875rem] text-white/50">{unit}</span>
       </div>
@@ -460,7 +474,7 @@ function DescentHud({ s, scan, n }: { s: Snap; scan: boolean; n: N }) {
   const right = (Math.sin(s.yaw) * s.tiltV[0] - Math.cos(s.yaw) * s.tiltV[1]) * k
   return (
     <>
-      <div className="pointer-events-none absolute top-3 left-3 space-y-3 rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur-md">
+      <div className="pointer-events-none absolute top-3 left-3 space-y-3 rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur-md max-sm:space-y-1 max-sm:p-2">
         <div className="font-mono text-[0.6875rem] text-white/60">
           {CLASS[n]} crater, T+{s.t.toFixed(1)} s
         </div>
@@ -468,9 +482,12 @@ function DescentHud({ s, scan, n }: { s: Snap; scan: boolean; n: N }) {
         <Readout label="Sink rate" value={s.vs.toFixed(1)} unit="m/s" tone={s.vs > LIM.vSink ? (s.agl < 40 ? "bad" : "warn") : "ok"} />
         <Readout label="Side speed" value={s.hs.toFixed(1)} unit="m/s" tone={s.hs > LIM.vSide ? "warn" : undefined} />
         <Readout label="Ground below" value={fmt(s.slope)} unit="°" tone={s.padOk ? "ok" : "bad"} />
+        <div className="sm:hidden">
+          <Readout label="Fuel" value={fuelLeft.toFixed(1)} unit="kg" tone={fuelLeft < 8 ? "warn" : undefined} />
+        </div>
       </div>
 
-      <div className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5">
+      <div className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 max-sm:top-auto max-sm:bottom-32 max-sm:w-[90%]">
         {alerts.map(([a, t]) => (
           <div key={a} className={`animate-pulse rounded-md border px-3 py-1 font-mono text-[0.75rem] backdrop-blur ${t === "bad" ? "border-red/50 bg-red/15 text-red" : "border-amber/50 bg-amber/10 text-amber"}`}>
             {a}
@@ -479,7 +496,7 @@ function DescentHud({ s, scan, n }: { s: Snap; scan: boolean; n: N }) {
         {scan && <div className="rounded-md bg-black/40 px-2 py-0.5 font-mono text-[0.6875rem] text-teal">scanner: green ≤ {x.slopeDeg}°, red too steep</div>}
       </div>
 
-      <div className="pointer-events-none absolute bottom-3 left-3 flex items-end gap-4 rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur-md">
+      <div className="pointer-events-none absolute bottom-3 left-3 flex items-end gap-4 rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur-md max-sm:hidden">
         {/* fuel */}
         <div>
           <div className="font-mono text-[0.6875rem] tracking-[0.06em] text-white/65 uppercase">Fuel</div>
@@ -517,14 +534,17 @@ function RoverHud({ s, scan }: { s: Snap; scan: boolean }) {
   const got = s.rv.got.filter(Boolean).length
   return (
     <>
-      <div className="pointer-events-none absolute top-3 left-3 space-y-3 rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur-md">
+      <div className="pointer-events-none absolute top-3 left-3 space-y-3 rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur-md max-sm:space-y-1 max-sm:p-2">
         <div className="font-mono text-[0.6875rem] text-white/60">Rover, find the ice</div>
         <Readout label="Ice" value={`${got}/${s.rv.got.length}`} unit="samples" tone={got ? "ok" : undefined} />
         <Readout label="Slope" value={fmt(s.rvSlope)} unit={`° / ${x.roverDeg}`} tone={slip ? "bad" : s.rvSlope > x.slopeDeg ? "warn" : "ok"} />
         <Readout label="Distance" value={fmt(s.rv.dist)} unit="m" />
         <Readout label="Centre" value={fmt(Math.hypot(s.rv.x, s.rv.z))} unit="m away" />
+        <div className="sm:hidden">
+          <Readout label="Battery" value={fmt(batt, 0)} unit="J" tone={batt < 600 ? "warn" : undefined} />
+        </div>
       </div>
-      <div className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5">
+      <div className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 max-sm:top-auto max-sm:bottom-32 max-sm:w-[90%]">
         {slip && (
           <div className="animate-pulse rounded-md border border-red/50 bg-red/15 px-3 py-1 font-mono text-[0.75rem] text-red backdrop-blur">
             Traction lost, {fmt(s.rvSlope)}° is over the {x.roverDeg}° limit
@@ -532,7 +552,7 @@ function RoverHud({ s, scan }: { s: Snap; scan: boolean }) {
         )}
         {scan && <div className="rounded-md bg-black/40 px-2 py-0.5 font-mono text-[0.6875rem] text-teal">scanner: green ≤ {x.roverDeg}° rover limit</div>}
       </div>
-      <div className="pointer-events-none absolute bottom-3 left-3 w-60 rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur-md">
+      <div className="pointer-events-none absolute bottom-3 left-3 w-60 rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur-md max-sm:hidden">
         <div className="flex justify-between font-mono text-[0.6875rem] tracking-[0.06em] text-white/65 uppercase">
           <span>Battery</span>
           <span className="tnum">{fmt(batt, 0)} J</span>
@@ -553,7 +573,7 @@ function MiniMap({ s, n, rover, ice }: { s: Snap; n: N; rover: boolean; ice: [nu
   const { x } = useModel()
   const a = analyse(n, x)
   const E = 250
-  const S = 150
+  const S = useMemo(() => (matchMedia("(max-width: 639px)").matches ? 96 : 150), [])
   // the world has no edge, so the map follows the player
   const ox = rover ? s.rv.x : s.px
   const oz = rover ? s.rv.z : s.pz
@@ -562,7 +582,7 @@ function MiniMap({ s, n, rover, ice }: { s: Snap; n: N; rover: boolean; ice: [nu
   const sc = S / (2 * E)
   const ring = (r: number) => r * sc
   return (
-    <div className="pointer-events-none absolute right-3 bottom-3 rounded-xl border border-white/10 bg-black/45 p-2 backdrop-blur-md">
+    <div className="pointer-events-none absolute right-3 bottom-3 rounded-xl border border-white/10 bg-black/45 p-2 backdrop-blur-md max-sm:top-14 max-sm:bottom-auto max-sm:p-1.5">
       <svg width={S} height={S} aria-label="Mini map" className="rounded-lg">
         <defs>
           <clipPath id="mm-clip">
@@ -599,9 +619,9 @@ function TouchPad({ keys, rover }: { keys: React.RefObject<Set<string>>; rover: 
     onPointerLeave: () => keys.current.delete(code),
     onPointerCancel: () => keys.current.delete(code),
   })
-  const B = "grid size-12 place-items-center rounded-xl border border-white/15 bg-black/40 text-lg text-ink backdrop-blur active:bg-white/20"
+  const B = "grid size-14 touch-manipulation place-items-center rounded-xl border border-white/15 bg-black/45 text-lg text-ink backdrop-blur active:bg-white/25"
   return (
-    <div className="absolute inset-x-3 bottom-40 flex items-end justify-between sm:bottom-3 sm:left-auto sm:w-auto sm:gap-6">
+    <div className="absolute inset-x-3 bottom-4 flex items-end justify-between [-webkit-touch-callout:none] sm:bottom-3 sm:left-auto sm:w-auto sm:gap-6">
       <div className="grid grid-cols-3 gap-1.5">
         <span />
         <button className={B} {...hold("KeyW")}>▲</button>

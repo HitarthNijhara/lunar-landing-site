@@ -37,6 +37,11 @@
        Type, spacing and the rem-based layout widths all scale with it. */
     font-size: clamp(16px, calc(9px + 0.5vw), 19px);
   }
+  html,
+  body {
+    /* nothing decorative may push the page sideways on phones (clip keeps sticky positioning working) */
+    overflow-x: clip;
+  }
   body {
     background: var(--color-bg);
     color: var(--color-ink);
