@@ -236,16 +236,31 @@ function Rig({ pRef }: { pRef: React.RefObject<number> }) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const look = useMemo(() => new THREE.Vector3(), [])
   const tmp = useMemo(() => new THREE.Vector3(), [])
-  useFrame(() => {
+  const want = useMemo(() => new THREE.Vector3(), [])
+  const wantLook = useMemo(() => new THREE.Vector3(), [])
+  useFrame((state, dt) => {
     const p = pRef.current
     const cam = camera as THREE.PerspectiveCamera
     if (p < SWAP) {
-      // orbit: fall toward the south pole
-      const k = ease(seg(p, 0.1, 0.45))
+      // orbit: the approach tracks the falling altitude from the first scroll. It barely moves at
+      // first and gathers pace (a power curve), and a very slow drift keeps the Moon creeping closer
+      // even while the page sits still.
+      const a = seg(p, 0, SWAP - 0.01)
+      const k = a ** 1.8
+      const creep = 0.35 * (1 - Math.exp(-state.clock.elapsedTime / 45)) * (1 - k)
       cam.fov = 35
       cam.near = 0.01
-      cam.position.set(0, lerp(0, -0.75, k), lerp(7.4, 4.0, k))
-      look.set(0, lerp(0, -1.05, k), 0)
+      want.set(0, lerp(0, -0.75, k), lerp(7.4, 4.0, k) - creep)
+      wantLook.set(0, lerp(0, -1.05, k), 0)
+      // glide rather than jump when the scroll moves in steps
+      const damp = 1 - Math.exp(-dt * 2.2)
+      if (cam.position.distanceTo(want) > 20) {
+        cam.position.copy(want)
+        look.copy(wantLook)
+      } else {
+        cam.position.lerp(want, damp)
+        look.lerp(wantLook, damp)
+      }
       if (sun.current) {
         // sun high and to the side: the south pole sits in its own permanent shadow
         const kk = ease(seg(p, 0.12, 0.4))
