@@ -343,13 +343,13 @@ export default function DescentHero({ onPlay, onLearn }: { onPlay: () => void; o
   const caps: Cap[] = [
     {
       a: -1, b: 0.12, 
-      title: [["Where, "], ["and whether,", "text-dim"], [" we can land"]],
+      title: [["Where, "], ["and whether,", "text-accent"], [" we can land"]],
       body: "One crater, three ways to smooth its rim. Scroll to descend. Every number on the way down comes from our report's equations.",
       cta: true,
     },
     {
       a: 0.17, b: 0.4, 
-      title: [["Permanent shadow, "], ["possible ice", "text-dim"]],
+      title: [["Permanent shadow, "], ["possible ice", "text-accent"]],
       body: "The lunar south pole, 89.9° S. Chandrayaan-3 landed near here in August 2023. Getting there was not the hard part. The ground was.",
     },
     {
@@ -424,7 +424,7 @@ export default function DescentHero({ onPlay, onLearn }: { onPlay: () => void; o
         </Safe3D>
 
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_50%,rgba(0,0,0,0.6))]" />
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-full bg-gradient-to-r from-black/70 via-black/25 to-transparent md:w-[60%]" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-full bg-gradient-to-r from-black/85 via-black/45 to-transparent md:w-[68%]" />
         <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[30%] bg-gradient-to-l from-black/55 to-transparent md:block" />
         {/* HUD: scan lines, corner brackets, reticle and sweep */}
         <div className="pointer-events-none absolute inset-0 opacity-60 mix-blend-overlay [background:repeating-linear-gradient(0deg,rgba(255,255,255,0.05)_0_1px,transparent_1px_3px)]" />
@@ -450,7 +450,7 @@ export default function DescentHero({ onPlay, onLearn }: { onPlay: () => void; o
             <div className="absolute inset-x-0 top-1/2 h-px bg-teal/60" />
           </div>
         )}
-        <div className="pointer-events-none absolute bottom-14 left-14 hidden font-mono text-[0.6875rem] text-white/55 tnum sm:block">
+        <div className="pointer-events-none absolute right-14 bottom-14 hidden text-right font-mono text-[0.6875rem] text-white/55 tnum md:block">
           <div>LAT {(-(80 + 9.9 * ease(seg(p, 0, 0.45)))).toFixed(2)}°</div>
           <div>LON {(12.4 * (1 - ease(seg(p, 0, 0.45)))).toFixed(2)}°</div>
           <div>T {p < DESC0 ? "−" + Math.max(0, (DESC0 - p) * 100).toFixed(1) : "+" + L.t.toFixed(1)} s</div>
@@ -466,11 +466,11 @@ export default function DescentHero({ onPlay, onLearn }: { onPlay: () => void; o
               return (
                 <div key={i} className="absolute bottom-0 left-0 w-full md:top-1/2 md:bottom-auto md:-translate-y-1/2" style={{ opacity: o, transform: `translateY(${(1 - o) * 16}px)` }}>
                   {i === 0 ? (
-                    <h1 className="text-moon font-display text-[2.376rem] leading-[0.92] tracking-[-0.02em] text-balance sm:text-[3.78rem] lg:text-[4.68rem]">
+                    <h1 className="text-moon hero-halo font-display text-[2.376rem] leading-[0.92] tracking-[-0.02em] text-balance sm:text-[3.78rem] lg:text-[4.68rem]">
                       <Decode segs={c.title} duration={1100} />
                     </h1>
                   ) : (
-                    <h2 className={`text-moon text-balance ${c.mono ? "font-mono text-[1.6rem] tracking-tight sm:text-[2.4rem]" : "font-display text-[2.016rem] leading-[0.95] tracking-[-0.015em] sm:text-[3.06rem]"}`}>
+                    <h2 className={`text-moon hero-halo text-balance ${c.mono ? "font-mono text-[1.6rem] tracking-tight sm:text-[2.4rem]" : "font-display text-[2.016rem] leading-[0.95] tracking-[-0.015em] sm:text-[3.06rem]"}`}>
                       <Decode segs={c.title} />
                     </h2>
                   )}
