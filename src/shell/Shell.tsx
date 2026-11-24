@@ -388,8 +388,8 @@ export function Footer({ go }: { go: (slug: string) => void }) {
       <div className="mx-auto max-w-[90rem] px-5 py-14 sm:px-8">
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-6">
-            <div className="font-display text-[2.52rem] leading-[0.9] sm:text-[3.6rem]">
-              Group 45<span className="text-accent">.</span>
+            <div className="text-moon font-display text-[2.52rem] leading-[0.9] sm:text-[3.6rem]">
+              Group 45
             </div>
             <p className="mt-4 max-w-[40ch] text-[0.9375rem] text-dim">
               Safe landing site selection for a lunar lander. FM116 Advanced Calculus, Monsoon 2026, Plaksha University.

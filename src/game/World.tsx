@@ -423,12 +423,13 @@ export function World({
         <spriteMaterial map={sunGlow} transparent depthWrite={false} blending={THREE.AdditiveBlending} fog={false} />
       </sprite>
 
-      <ambientLight intensity={0.08} />
-      <hemisphereLight args={["#7d93c9", "#2a2418", 0.35]} />
+      <ambientLight intensity={0.025} />
+      {/* no air: hard sun, black shadows, a faint blue fill from earthshine */}
+      <hemisphereLight args={["#6f86c4", "#1a160f", 0.16]} />
       <directionalLight
         ref={sun}
-        intensity={3.2}
-        color="#fff3e0"
+        intensity={3.8}
+        color="#fff6ea"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-160}

@@ -183,3 +183,128 @@ export function loop(kind: "engine" | "motor") {
     },
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Background score: a slow generative ambient piece. Detuned pads move through four chords
+// (Dm9, B♭maj7, Fmaj9, C/E) under a long synthetic reverb, with a soft sub drone and the odd high
+// "star" ping. Everything is synthesised, routed through the same master gain, so the sound
+// toggle mutes it too.
+// ---------------------------------------------------------------------------------------------
+
+const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
+const CHORDS = [
+  [38, 53, 57, 60, 64], // Dm9
+  [34, 50, 53, 57, 64], // B♭maj7(9)
+  [41, 57, 60, 64, 67], // Fmaj9
+  [40, 48, 55, 62, 64], // C/E add9
+]
+const STARS = [74, 76, 79, 81, 84, 86, 88]
+
+let musicOn = false
+let musicBus: GainNode | null = null
+let reverb: ConvolverNode | null = null
+let timers: number[] = []
+
+function impulse(c: AudioContext, seconds: number) {
+  const len = Math.floor(c.sampleRate * seconds)
+  const b = c.createBuffer(2, len, c.sampleRate)
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch)
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2.6
+  }
+  return b
+}
+
+function playChord(c: AudioContext, notes: number[], dur: number) {
+  if (!musicBus || !reverb) return
+  const t = c.currentTime
+  const filt = c.createBiquadFilter()
+  filt.type = "lowpass"
+  filt.Q.value = 0.4
+  filt.frequency.setValueAtTime(380, t)
+  filt.frequency.linearRampToValueAtTime(1100, t + dur * 0.5)
+  filt.frequency.linearRampToValueAtTime(420, t + dur)
+  const env = c.createGain()
+  env.gain.setValueAtTime(0.0001, t)
+  env.gain.linearRampToValueAtTime(0.11, t + 4.5)
+  env.gain.setValueAtTime(0.11, t + dur - 3)
+  env.gain.linearRampToValueAtTime(0.0001, t + dur + 3.5)
+  filt.connect(env)
+  env.connect(musicBus)
+  env.connect(reverb)
+  notes.forEach((m, i) => {
+    const bass = i === 0
+    for (const det of bass ? [0] : [-7, 7]) {
+      const o = c.createOscillator()
+      o.type = bass ? "sine" : "sawtooth"
+      o.frequency.value = hz(m)
+      o.detune.value = det
+      const g = c.createGain()
+      g.gain.value = bass ? 0.5 : 0.07
+      o.connect(g).connect(filt)
+      o.start(t)
+      o.stop(t + dur + 4)
+    }
+  })
+}
+
+function star(c: AudioContext) {
+  if (!reverb) return
+  const t = c.currentTime
+  const o = c.createOscillator()
+  o.type = "sine"
+  o.frequency.value = hz(STARS[Math.floor(Math.random() * STARS.length)])
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(0.035, t + 0.02)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2)
+  o.connect(g).connect(reverb)
+  o.start(t)
+  o.stop(t + 2.4)
+}
+
+export const music = {
+  get on() {
+    return musicOn
+  },
+  start() {
+    const c = ac()
+    if (!c || !master || musicOn) return
+    musicOn = true
+    musicBus = c.createGain()
+    musicBus.gain.setValueAtTime(0.0001, c.currentTime)
+    musicBus.gain.linearRampToValueAtTime(0.32, c.currentTime + 6)
+    musicBus.connect(master)
+    reverb = c.createConvolver()
+    reverb.buffer = impulse(c, 5)
+    const wet = c.createGain()
+    wet.gain.value = 0.9
+    reverb.connect(wet).connect(musicBus)
+    const DUR = 13
+    let i = 0
+    const next = () => {
+      if (!musicOn) return
+      playChord(c, CHORDS[i++ % CHORDS.length], DUR)
+      timers.push(window.setTimeout(next, (DUR - 2) * 1000))
+    }
+    next()
+    const twinkle = () => {
+      if (!musicOn) return
+      star(c)
+      timers.push(window.setTimeout(twinkle, 2600 + Math.random() * 5200))
+    }
+    timers.push(window.setTimeout(twinkle, 3000))
+  },
+  stop() {
+    musicOn = false
+    timers.forEach(clearTimeout)
+    timers = []
+    if (musicBus && ctx) {
+      const b = musicBus
+      b.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.8)
+      setTimeout(() => b.disconnect(), 4000)
+    }
+    musicBus = null
+    reverb = null
+  },
+}

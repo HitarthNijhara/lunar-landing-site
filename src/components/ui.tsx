@@ -16,7 +16,7 @@ export function PageHeader({
   return (
     <header className="mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-5 border-b border-line pb-8">
       <div className="max-w-[64ch]">
-        <h1 className="font-display text-[1.8rem] leading-[1.02] tracking-[-0.01em] text-balance sm:text-[2.52rem]">
+        <h1 className="text-moon font-display text-[1.8rem] leading-[1.02] tracking-[-0.01em] text-balance sm:text-[2.52rem]">
           {title}
         </h1>
         <p className="mt-4 text-[0.9375rem] leading-relaxed text-dim text-pretty">

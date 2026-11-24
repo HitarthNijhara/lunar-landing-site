@@ -242,7 +242,7 @@ export function MissionGame() {
       {phase === "brief" && (
         <Overlay>
           <h2 className="mt-0 font-display text-[1.89rem] leading-none sm:text-[1.98rem]">
-            Land it. <span className="text-dim">Then drive.</span>
+            Land it, <span className="text-dim">then drive</span>
           </h2>
           <p className="mt-3 max-w-[46ch] text-[0.875rem] leading-relaxed text-dim">
             Easiest way down: hold <b className="font-medium text-ink">Shift</b> and the autopilot manages your sink rate while you
@@ -291,7 +291,7 @@ export function MissionGame() {
 
       {phase === "landed" && g.td && (
         <Overlay compact>
-          <h2 className="mt-0 font-display text-[1.89rem] leading-none">The lander is down.</h2>
+          <h2 className="mt-0 font-display text-[1.89rem] leading-none">The lander is down</h2>
           <Stats
             rows={[
               ["sink rate", `${g.td.vSink.toFixed(2)} m/s`, `≤ ${LIM.vSink}`],
@@ -312,7 +312,7 @@ export function MissionGame() {
 
       {phase === "crashed" && g.td && (
         <Overlay compact tone="red">
-          <h2 className="mt-0 font-display text-[1.89rem] leading-none">That landing did not hold.</h2>
+          <h2 className="mt-0 font-display text-[1.89rem] leading-none">That landing did not hold</h2>
           <ul className="mt-4 space-y-2 text-[0.875rem]">
             {g.td.why.map((w) => (
               <li key={w} className="flex gap-2"><span className="text-red">✕</span>{w}</li>
@@ -333,7 +333,7 @@ export function MissionGame() {
           <div className="flex items-start justify-between gap-6">
             <div>
               <h2 className="mt-0 font-display text-[1.89rem] leading-none">
-                {g.rv.got.every(Boolean) ? "Ice recovered." : "Battery flat."}
+                {g.rv.got.every(Boolean) ? "Ice recovered" : "Battery flat"}
               </h2>
             </div>
             <div className="text-right">

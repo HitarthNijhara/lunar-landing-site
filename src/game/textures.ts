@@ -207,6 +207,9 @@ export function groundMaterial(opts: {
       sh.fragmentShader.replace(
         "#include <map_fragment>",
         `#include <map_fragment>
+  // second, rotated sample of the detail texture at another scale: no visible repeat at any distance
+  vec3 t2 = texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.37 + 0.13).rgb;
+  diffuseColor.rgb *= mix(vec3(1.0), t2 / 0.24, 0.45);
   vec3 mac = texture2D(macroMap, vMacroUv * 0.16 + vec2(0.62, 0.30)).rgb;
   float L = dot(mac, vec3(0.299, 0.587, 0.114));
   diffuseColor.rgb *= vec3(1.0, 0.985, 0.95) * (0.3 + 1.55 * L);`,

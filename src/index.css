@@ -364,3 +364,13 @@ html.lenis body {
     transform: scaleY(1);
   }
 }
+/* Moonlight gradient for display headings; coloured spans inside keep their own colour. */
+.text-moon {
+  background: linear-gradient(175deg, #ffffff 0%, #ece7dd 45%, #a9a49b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.text-moon .text-dim {
+  color: #8f8b84;
+}
