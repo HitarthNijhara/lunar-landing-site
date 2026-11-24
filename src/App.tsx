@@ -11,6 +11,7 @@ import { Overview, OverviewHero } from "./screens/Overview"
 import { Sites } from "./screens/Sites"
 import { Slope } from "./screens/Slope"
 import { Summary } from "./screens/Summary"
+import { Cursor } from "./shell/Cursor"
 import { Footer, IndexMenu, Palette, ScrollRail, TopNav, type Chapter } from "./shell/Shell"
 import { music, sfx, sound } from "./sound"
 import { ModelProvider } from "./state"
@@ -50,7 +51,13 @@ export default function App() {
   // Smooth, inertial scrolling everywhere (the game and dialogs opt out with data-lenis-prevent).
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    const l = new Lenis({ lerp: 0.09, wheelMultiplier: 0.9, smoothWheel: true })
+    const l = new Lenis({
+      duration: 1.25,
+      easing: (t) => Math.min(1, 1.001 - 2 ** (-10 * t)), // exponential ease-out
+      smoothWheel: true,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.4,
+    })
     lenis.current = l
     let raf = 0
     const loop = (t: number) => {
@@ -154,6 +161,7 @@ export default function App() {
   return (
     <ModelProvider go={go}>
       <ScrollRail />
+      <Cursor />
       <TopNav chapters={SCREENS} screen={screen} go={goI} onPalette={() => {
           sfx.open()
           setPalette(true)

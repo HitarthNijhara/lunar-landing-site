@@ -8,6 +8,7 @@ import { CLASS, N_COLOR, NS, analyse, fmt, type N } from "../model"
 import { useAnalysis, useModel } from "../state"
 
 const DescentHero = lazy(() => import("../landing/DescentHero"))
+const MoonLimb = lazy(() => import("../landing/MoonLimb"))
 
 /** Adds data-in once the element scrolls into view; CSS (.reveal) does the rest. */
 export function useReveal<T extends HTMLElement>() {
@@ -146,7 +147,7 @@ export function Overview() {
       />
       {/* the trajectory line that threads every section */}
       <div aria-hidden className="pointer-events-none absolute top-0 bottom-0 left-0 hidden w-px bg-line lg:block">
-        <div className="w-px bg-gradient-to-b from-transparent via-accent to-accent shadow-[0_0_14px_var(--color-accent)] transition-[height] duration-150" style={{ height: `${prog * 100}%` }} />
+        <div className="w-px bg-gradient-to-b from-transparent via-accent to-accent shadow-[0_0_14px_var(--color-accent)] will-change-[height]" style={{ height: `${prog * 100}%` }} />
       </div>
 
       <div className="space-y-36 lg:pl-14">
@@ -257,12 +258,21 @@ function Cta({ onClick }: { onClick: () => void }) {
   const ref = useReveal<HTMLButtonElement>()
   return (
     <button ref={ref} onClick={onClick} className="reveal spot group relative block w-full overflow-hidden rounded-[24px] border border-line bg-panel px-6 pt-16 pb-48 text-left sm:px-14">
-      <div
+      {/* glow of sunlight scattering off the limb */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-[radial-gradient(60%_70%_at_50%_100%,rgba(170,190,255,0.16),transparent_70%)]" />
+      <Suspense fallback={null}>
+        <MoonLimb
+          className="pointer-events-none absolute inset-0 transition-transform duration-1000 group-hover:-translate-y-2"
+          fallback={
+            <div
         className="pointer-events-none absolute top-[60%] left-1/2 aspect-square w-[150%] -translate-x-1/2 rounded-full bg-cover bg-center shadow-[0_-1px_0_rgba(255,255,255,0.25),0_-40px_140px_rgba(170,190,255,0.22)] transition-transform duration-700 group-hover:-translate-y-6"
         style={{
           backgroundImage: `radial-gradient(ellipse at 50% 0%, rgba(6,8,14,0) 0%, rgba(6,8,14,0.55) 18%, rgba(6,8,14,0.95) 40%), url(${import.meta.env.BASE_URL}textures/moon_color_2k.jpg)`,
         }}
-      />
+            />
+          }
+        />
+      </Suspense>
       {["top-4 left-4 border-t border-l", "top-4 right-4 border-t border-r", "bottom-4 left-4 border-b border-l", "bottom-4 right-4 border-b border-r"].map((c) => (
         <span key={c} aria-hidden className={`absolute size-5 border-white/30 ${c}`} />
       ))}
