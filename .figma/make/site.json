@@ -1,0 +1,10 @@
+{
+  "description": "Explore lunar south pole terrain, compare landing hazards, and see how site choices affect fuel and rover routes in an interactive calculus demo for students and professors.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
