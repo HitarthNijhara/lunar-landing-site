@@ -1,5 +1,7 @@
 # Lunar: safe landing site selection
 
+Live at https://lunarlandingselection.vercel.app
+
 An interactive companion to our FM116 Advanced Calculus project (Group 45, Plaksha University, Monsoon 2026). It shows how the smoothness of a crater rim (C⁰, C¹, C²) changes where a lunar lander can touch down, whether it can get there, and whether a rover can leave.
 
 Every number on the site is computed live from the report's model: the crater `h(ρ) = −d(1 − ρ²/R²)ⁿ` with R = 200 m and d = 40 m, a 10° landing-slope limit, a 30° thrust-tilt limit, a 40 kg fuel budget and a 15° rover limit.
