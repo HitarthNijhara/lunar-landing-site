@@ -1,0 +1,9 @@
+*.pdf
+_old_app_backup
+plans
+.tool-decisions
+CLAUDE.md
+AGENTS.md
+node_modules
+dist
+.DS_Store
