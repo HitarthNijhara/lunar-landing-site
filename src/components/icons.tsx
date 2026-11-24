@@ -1,3 +1,4 @@
+import { useId } from "react"
 import type { SVGProps } from "react"
 
 const base = (p: SVGProps<SVGSVGElement>) => ({
@@ -72,33 +73,57 @@ export const Expand = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
-// Crescent mark used as the app glyph.
-export const Mark = (p: SVGProps<SVGSVGElement>) => (
-  <svg width={22} height={22} viewBox="0 0 22 22" aria-hidden {...p}>
-    <circle
-      cx="11"
-      cy="11"
-      r="9.5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      opacity="0.45"
-    />
-    <path
-      d="M11 1.5a9.5 9.5 0 0 1 0 19a6.5 9.5 0 0 0 0-19z"
-      fill="currentColor"
-    />
-    <circle
-      cx="7"
-      cy="9"
-      r="1.2"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1"
-      opacity="0.6"
-    />
-  </svg>
-)
+// Logo: a shaded Moon with a south-pole landing marker, a tilted orbit that passes behind and in
+// front of it, and a lander dot circling that orbit (hidden while it is behind the Moon).
+export const Mark = ({ animate = true, ...p }: SVGProps<SVGSVGElement> & { animate?: boolean }) => {
+  const id = useId().replace(/:/g, "")
+  const orbit = "M2 16 A14 4.4 0 1 1 30 16 A14 4.4 0 1 1 2 16"
+  return (
+    <svg width={30} height={30} viewBox="0 0 32 32" aria-hidden {...p}>
+      <defs>
+        <radialGradient id={`${id}m`} cx="36%" cy="30%" r="78%">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.45" stopColor="#d9d4cb" />
+          <stop offset="0.8" stopColor="#6d6962" />
+          <stop offset="1" stopColor="#2b2a27" />
+        </radialGradient>
+        <clipPath id={`${id}c`}>
+          <circle cx="16" cy="16" r="9" />
+        </clipPath>
+        <mask id={`${id}k`} maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+          <rect width="32" height="32" fill="white" />
+          {/* the far half of the orbit is hidden where it crosses the Moon */}
+          <path d="M7 16 A9 9 0 0 1 25 16 Z" fill="black" />
+        </mask>
+        <filter id={`${id}g`} x="-200%" y="-200%" width="500%" height="500%">
+          <feGaussianBlur stdDeviation="1.2" />
+        </filter>
+      </defs>
+      <g transform="rotate(-22 16 16)">
+        <path d="M2 16 A14 4.4 0 0 1 30 16" fill="none" stroke="currentColor" strokeWidth="1" opacity="0.35" />
+      </g>
+      <circle cx="16" cy="16" r="9" fill={`url(#${id}m)`} />
+      <g clipPath={`url(#${id}c)`}>
+        <circle cx="21.5" cy="19" r="9" fill="#000" opacity="0.5" />
+        <circle cx="12.8" cy="12.6" r="1.6" fill="#000" opacity="0.18" />
+        <circle cx="17.6" cy="10.4" r="0.9" fill="#000" opacity="0.16" />
+        <circle cx="13.6" cy="18.2" r="1.1" fill="#000" opacity="0.14" />
+      </g>
+      <circle cx="16" cy="23.4" r="1.1" fill="none" stroke="var(--color-accent, #ff6b35)" strokeWidth="0.8" />
+      <g transform="rotate(-22 16 16)">
+        <path d="M30 16 A14 4.4 0 0 1 2 16" fill="none" stroke="currentColor" strokeWidth="1.1" opacity="0.85" />
+        <g mask={`url(#${id}k)`}>
+          <circle r="2.4" fill="var(--color-accent, #ff6b35)" opacity="0.55" filter={`url(#${id}g)`}>
+            {animate && <animateMotion dur="7s" repeatCount="indefinite" path={orbit} />}
+          </circle>
+          <circle r="1.25" fill="var(--color-accent, #ff6b35)" cx={animate ? 0 : 30} cy={animate ? 0 : 16}>
+            {animate && <animateMotion dur="7s" repeatCount="indefinite" path={orbit} />}
+          </circle>
+        </g>
+      </g>
+    </svg>
+  )
+}
 
 // Screen icons for the navigation, drawn on the same 16px stroke grid as the rest.
 export const IconOverview = (p: SVGProps<SVGSVGElement>) => (

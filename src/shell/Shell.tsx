@@ -85,9 +85,12 @@ export function TopNav({
       }`}
     >
       <div className="mx-auto grid h-16 max-w-[90rem] grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-8 md:grid-cols-[1fr_auto_1fr]">
-        <button onClick={() => go(0)} className="flex items-center gap-2.5 justify-self-start" aria-label="Home">
-          <Mark className="text-ink" />
-          <span className="font-display text-[1rem] tracking-[-0.02em]">Lunar</span>
+        <button onClick={() => go(0)} className="group flex items-center gap-2.5 justify-self-start" aria-label="Home">
+          <Mark className="text-ink transition-transform duration-500 group-hover:rotate-[-12deg] group-hover:scale-110" />
+          <span className="flex items-baseline gap-1.5">
+            <span className="font-display text-[0.875rem] font-semibold tracking-[0.24em] uppercase [font-variation-settings:'wdth'_125]">Lunar</span>
+            <span className="font-mono text-[0.625rem] text-faint">G45</span>
+          </span>
         </button>
 
         <nav aria-label="Chapters" className="hidden flex-col items-center gap-2 md:flex" onMouseLeave={() => setPeek(null)}>
